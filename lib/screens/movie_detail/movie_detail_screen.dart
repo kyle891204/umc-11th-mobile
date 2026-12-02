@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
-import '../../data/models/tmdb_movie_detail_dto.dart';
 import '../../theme/app_text_styles.dart';
 import '../../view_models/load_status.dart';
 import '../../view_models/movie_detail_view_model.dart';
+import '../../view_models/submit_status.dart';
 import '../../widgets/rating_dialog.dart';
 import '../movie_list/widgets/movie_list_states.dart';
 import 'widgets/movie_detail_header.dart';
@@ -17,9 +18,8 @@ class MovieDetailScreen extends StatefulWidget {
 }
 
 class _MovieDetailScreenState extends State<MovieDetailScreen> {
-  // TODO(7~8주차): 즐겨찾기·평점은 자체 API와 연결합니다. 지금은 화면 내부 상태로만 관리합니다.
+  // TODO(9주차): 즐겨찾기는 v8 API와 연결합니다. 지금은 화면 내부 상태로만 관리합니다.
   bool _isFavorite = false;
-  double? _myRating;
 
   void _toggleFavorite() {
     setState(() => _isFavorite = !_isFavorite);
@@ -33,16 +33,25 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       );
   }
 
-  Future<void> _openRatingDialog(TmdbMovieDetailDto movie) async {
-    final rating = await showDialog<double>(
+  Future<void> _openRatingDialog() async {
+    final viewModel = context.read<MovieDetailViewModel>();
+    final saved = await showDialog<bool>(
       context: context,
-      builder: (_) =>
-          RatingDialog(movieTitle: movie.title, initialRating: _myRating ?? 0),
+      barrierDismissible: false, // 저장 중 바깥 탭으로 닫히는 것도 막습니다.
+      builder: (_) => RatingDialog(
+        onSubmit: (score, comment) async {
+          await viewModel.createRating(score: score, comment: comment);
+          if (viewModel.submitStatus != SubmitStatus.success) {
+            throw StateError(viewModel.submitMessage ?? '저장에 실패했습니다.');
+          }
+        },
+      ),
     );
-    if (rating == null || !mounted) return;
-    setState(() => _myRating = rating);
+    if (!mounted || saved != true) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${rating.toStringAsFixed(1)}점을 남겼어요.')),
+      const SnackBar(
+        content: Text('평점을 등록했습니다. 마이페이지의 "내가 등록한 평점"에서 확인할 수 있습니다.'),
+      ),
     );
   }
 
@@ -87,21 +96,23 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             else
               Text(movie.overview, style: AppTextStyles.bodyMedium),
             const SizedBox(height: 24),
-            if (_myRating != null) ...[
-              Text(
-                '내 평점 ${_myRating!.toStringAsFixed(1)}점',
-                style: AppTextStyles.titleSmall,
-              ),
-              const SizedBox(height: 12),
-            ],
             SizedBox(
               height: 52,
               child: FilledButton.icon(
-                onPressed: () => _openRatingDialog(movie),
+                onPressed: viewModel.canRate ? _openRatingDialog : null,
                 icon: const Icon(Icons.star_rounded),
-                label: Text(_myRating == null ? '평점 남기기' : '평점 수정하기'),
+                label: const Text('평점 남기기'),
               ),
             ),
+            if (!viewModel.canRate) ...[
+              const SizedBox(height: 8),
+              Center(
+                child: TextButton(
+                  onPressed: () => context.go('/register'),
+                  child: const Text('평점을 남기려면 학습용 회원가입이 필요해요'),
+                ),
+              ),
+            ],
           ],
         ),
       },

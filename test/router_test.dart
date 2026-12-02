@@ -4,22 +4,30 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
-import 'package:movielog/data/services/member_check_service.dart';
+import 'package:movielog/data/services/sign_up_service.dart';
 import 'package:movielog/data/services/rating_api_service.dart';
 import 'package:movielog/data/services/tmdb_movie_service.dart';
 import 'package:movielog/preferences/genre_preference.dart';
 import 'package:movielog/router/app_router.dart';
 import 'package:movielog/screens/movie_detail/movie_detail_screen.dart';
 import 'package:movielog/theme/app_theme.dart';
+import 'package:movielog/view_models/learning_member_session.dart';
 
 import 'support/fake_member_services.dart';
 import 'support/fake_tmdb_movie_service.dart';
 
-Widget _app() => MultiProvider(
+Widget _app({int? memberId}) => MultiProvider(
   providers: [
+    ChangeNotifierProvider<LearningMemberSession>(
+      create: (_) {
+        final session = LearningMemberSession();
+        if (memberId != null) session.setMember(id: memberId);
+        return session;
+      },
+    ),
     Provider<TmdbMovieService>(create: (_) => FakeTmdbMovieService()),
     Provider<GenrePreference>(create: (_) => GenrePreference()),
-    Provider<MemberCheckService>(create: (_) => FakeMemberCheckService()),
+    Provider<SignUpService>(create: (_) => FakeSignUpService()),
     Provider<RatingApiService>(
       create: (_) =>
           FakeRatingApiService([fakeRating(1, 550, comment: '최고의 영화!')]),
@@ -58,8 +66,17 @@ void main() {
     expect(find.text('줄거리 정보가 없어요.'), findsOneWidget);
   });
 
-  testWidgets('마이페이지에서 NavigationBar 없는 내가 등록한 평점 화면으로 이동한다', (tester) async {
+  testWidgets('회원가입 전에는 내가 등록한 평점 대신 가입 안내를 보여준다', (tester) async {
     await tester.pumpWidget(_app());
+    AppRouter.router.go('/my');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('내가 등록한 평점'));
+    await tester.pumpAndSettle();
+    expect(find.text('학습용 회원가입이 필요합니다.'), findsOneWidget);
+  });
+
+  testWidgets('마이페이지에서 NavigationBar 없는 내가 등록한 평점 화면으로 이동한다', (tester) async {
+    await tester.pumpWidget(_app(memberId: 42));
     AppRouter.router.go('/my');
     await tester.pumpAndSettle();
     expect(find.byType(NavigationBar), findsOneWidget);
