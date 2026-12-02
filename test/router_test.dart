@@ -4,11 +4,14 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 import 'package:movielog/screens/login/login_screen.dart';
+import 'package:movielog/screens/favorites/favorites_screen.dart';
 import 'package:movielog/screens/movie_detail/movie_detail_screen.dart';
+import 'package:movielog/screens/movie_search/movie_search_screen.dart';
 import 'package:movielog/screens/my_page/my_page_screen.dart';
 import 'package:movielog/widgets/movielog_button.dart';
 
 import 'support/fake_auth.dart';
+import 'support/fake_member_services.dart';
 import 'support/test_app.dart';
 
 void main() {
@@ -91,6 +94,50 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(MovieDetailScreen), findsOneWidget);
     expect(find.text('평점 남기기'), findsOneWidget);
+  });
+
+  testWidgets('영화 목록의 검색 아이콘으로 검색 화면을 열고 제출하면 결과가 나온다', (tester) async {
+    await tester.pumpWidget(TestApp(storage: MemoryTokenStorage('saved')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('영화').last);
+    await tester.pumpAndSettle();
+    expect(find.text('전체'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('영화 검색'));
+    await tester.pumpAndSettle();
+    expect(find.byType(MovieSearchScreen), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+
+    await tester.enterText(find.byType(TextField), '인셉션');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(find.text('인셉션 1-0'), findsOneWidget);
+  });
+
+  testWidgets('마이페이지 → 내 즐겨찾기 → 상세에서 해제 → 뒤로가면 목록에서 사라진다', (tester) async {
+    final favorites = FakeFavoriteApiService([550]);
+    await tester.pumpWidget(
+      TestApp(storage: MemoryTokenStorage('saved'), favorites: favorites),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('마이'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('내 즐겨찾기'));
+    await tester.tap(find.text('내 즐겨찾기'));
+    await tester.pumpAndSettle();
+    expect(find.byType(FavoritesScreen), findsOneWidget);
+    expect(find.text('영화 550'), findsOneWidget);
+
+    await tester.tap(find.text('영화 550'));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.bookmark), findsOneWidget);
+    await tester.tap(find.byTooltip('즐겨찾기 해제'));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.bookmark_border), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('아직 즐겨찾기한 영화가 없습니다.'), findsOneWidget);
   });
 }
 

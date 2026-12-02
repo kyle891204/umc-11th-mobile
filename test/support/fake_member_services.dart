@@ -4,6 +4,9 @@ import 'package:dio/dio.dart';
 
 import 'package:movielog/data/models/rating_dto.dart';
 import 'package:movielog/data/models/common_response.dart';
+import 'package:movielog/data/models/favorite_check_dto.dart';
+import 'package:movielog/data/models/favorite_response_dto.dart';
+import 'package:movielog/data/services/favorite_api_service.dart';
 import 'package:movielog/data/models/create_member_request.dart';
 import 'package:movielog/data/models/rating_request.dart';
 import 'package:movielog/data/models/sign_up_result.dart';
@@ -165,3 +168,69 @@ RatingDto fakeRating(int ratingId, int movieId, {String? comment}) => RatingDto(
   comment: comment,
   createdAt: DateTime.utc(2026, 9, 6),
 );
+
+/// 메모리 안에서 동작하는 즐겨찾기 Service
+class FakeFavoriteApiService extends FavoriteApiService {
+  FakeFavoriteApiService([Iterable<int> movieIds = const []]) : super(Dio()) {
+    for (final id in movieIds) {
+      _favorites[id] = FavoriteResponseDto(
+        favoriteId: id + 1000,
+        movieId: id,
+        createdAt: DateTime.utc(2026, 9, 6),
+      );
+    }
+  }
+
+  final Map<int, FavoriteResponseDto> _favorites = {};
+  DioException? addError;
+  DioException? listError;
+  bool failCheck = false;
+  int addCalls = 0;
+
+  Set<int> get movieIds => _favorites.keys.toSet();
+
+  @override
+  Future<FavoriteResponseDto> addFavorite({required int movieId}) async {
+    addCalls++;
+    final error = addError;
+    if (error != null) throw error;
+    if (_favorites.containsKey(movieId)) {
+      throw commonError(409, 'FAVORITE409_1', '이미 즐겨찾기한 영화입니다.');
+    }
+    return _favorites[movieId] = FavoriteResponseDto(
+      favoriteId: movieId + 1000,
+      movieId: movieId,
+      createdAt: DateTime.utc(2026),
+    );
+  }
+
+  @override
+  Future<List<FavoriteResponseDto>> fetchMyFavorites() async {
+    final error = listError;
+    if (error != null) throw error;
+    return _favorites.values.toList();
+  }
+
+  @override
+  Future<FavoriteCheckDto> checkFavorite({required int movieId}) async {
+    if (failCheck) throw fakeDioError();
+    return FavoriteCheckDto(
+      movieId: movieId,
+      isFavorite: _favorites.containsKey(movieId),
+    );
+  }
+
+  @override
+  Future<void> deleteFavorite({required int movieId}) async {
+    if (_favorites.remove(movieId) == null) {
+      throw commonError(404, 'FAVORITE404_1', '즐겨찾기하지 않은 영화입니다.');
+    }
+  }
+
+  /// 다른 기기에서 먼저 등록한 상황을 흉내 냅니다.
+  void addOnServer(int movieId) => _favorites[movieId] = FavoriteResponseDto(
+    favoriteId: movieId + 1000,
+    movieId: movieId,
+    createdAt: DateTime.utc(2026),
+  );
+}

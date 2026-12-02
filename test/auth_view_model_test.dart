@@ -123,27 +123,42 @@ void main() {
   });
 
   group('AuthInterceptor', () {
-    bool protectedPath(String url) =>
-        AuthInterceptor.isProtected(RequestOptions(path: url));
+    bool protectedPath(String url, [String method = 'GET']) =>
+        AuthInterceptor.isProtected(RequestOptions(path: url, method: method));
 
     test('MovieLog 보호 경로에만 토큰을 붙인다', () {
       expect(
-        protectedPath('https://workbook.devnoco.com/v7/members/me'),
+        protectedPath('https://workbook.devnoco.com/v8/members/me'),
         isTrue,
       );
       expect(
-        protectedPath('https://workbook.devnoco.com/v7/ratings/3'),
+        protectedPath('https://workbook.devnoco.com/v8/ratings/3'),
         isTrue,
       );
       expect(
-        protectedPath('https://workbook.devnoco.com/v7/auth/login'),
+        protectedPath('https://workbook.devnoco.com/v8/auth/login'),
         isFalse,
       );
       expect(
-        protectedPath('https://workbook.devnoco.com/v7/members/1/ratings'),
+        protectedPath('https://workbook.devnoco.com/v8/members/1/ratings'),
         isFalse,
       );
-      expect(protectedPath('https://api.themoviedb.org/3/v7/ratings'), isFalse);
+      expect(protectedPath('https://api.themoviedb.org/3/v8/ratings'), isFalse);
+      expect(
+        protectedPath('https://workbook.devnoco.com/v8/favorites', 'POST'),
+        isTrue,
+      );
+      expect(
+        protectedPath(
+          'https://workbook.devnoco.com/v8/favorites/550',
+          'DELETE',
+        ),
+        isTrue,
+      );
+      expect(
+        protectedPath('https://workbook.devnoco.com/v8/favorites/0'),
+        isFalse,
+      );
     });
 
     test('보호 요청에 저장된 토큰을 Bearer로 붙인다', () async {
@@ -160,8 +175,8 @@ void main() {
             ),
           ),
         );
-      final protected = await dio.get<Object?>('/v7/members/me');
-      final public = await dio.get<Object?>('/v7/members/nickname/kyle');
+      final protected = await dio.get<Object?>('/v8/members/me');
+      final public = await dio.get<Object?>('/v8/members/nickname/kyle');
       expect(protected.data, 'Bearer abc');
       expect(public.data, isNull);
     });
