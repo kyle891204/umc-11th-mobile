@@ -3,6 +3,7 @@ import 'package:flutter_rating_bar/flutter_rating_bar.dart';
 
 import '../../../data/models/tmdb_movie_detail_dto.dart';
 import '../../../theme/app_text_styles.dart';
+import '../../../widgets/favorite_button.dart';
 import '../../../widgets/tmdb_poster_image.dart';
 
 class MovieDetailHeader extends StatelessWidget {
@@ -35,7 +36,15 @@ class MovieDetailHeader extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(movie.title, style: AppTextStyles.titleLarge),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Text(movie.title, style: AppTextStyles.titleLarge),
+                  ),
+                  const FavoriteButton(),
+                ],
+              ),
               if (meta.isNotEmpty) ...[
                 const SizedBox(height: 4),
                 Text(meta, style: AppTextStyles.bodySmall),
