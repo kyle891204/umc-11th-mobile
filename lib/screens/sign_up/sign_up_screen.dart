@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
+import '../../view_models/sign_up_view_model.dart';
 import '../../widgets/common_app_bar.dart';
+import '../../widgets/movielog_button.dart';
 import '../../widgets/movielog_text_form_field.dart';
 import 'sign_up_validators.dart';
+import 'widgets/duplicate_check_field.dart';
 import 'widgets/sign_up_header.dart';
-import 'widgets/sign_up_submit_button.dart';
 import 'widgets/terms_agreement.dart';
 
 class SignUpScreen extends StatefulWidget {
@@ -38,25 +41,28 @@ class _SignUpScreenState extends State<SignUpScreen> {
     super.dispose();
   }
 
-  bool get _canSubmit =>
+  bool _canSubmit(SignUpViewModel viewModel) =>
       SignUpValidators.nickname(_nicknameController.text) == null &&
       SignUpValidators.email(_emailController.text) == null &&
       SignUpValidators.password(_passwordController.text) == null &&
-      _agreedToTerms;
+      _agreedToTerms &&
+      viewModel.isChecked;
 
   void _submit() {
     final isValid = _formKey.currentState?.validate() ?? false;
     if (!isValid) return;
     FocusScope.of(context).unfocus();
+    // TODO(7주차): v6 회원가입 POST를 연결합니다. 6주차에는 계정을 만들지 않고 홈으로 이동합니다.
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('${_nicknameController.text.trim()}님, 환영해요!')),
     );
-    // 가입 후 뒤로 가기로 회원가입 화면에 돌아오지 않도록 go로 이동합니다.
     context.go('/home');
   }
 
   @override
   Widget build(BuildContext context) {
+    final viewModel = context.watch<SignUpViewModel>();
+
     return Scaffold(
       appBar: const CommonAppBar(title: '회원가입'),
       body: SafeArea(
@@ -82,28 +88,40 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       children: [
                         const SignUpHeader(),
                         const SizedBox(height: 32),
-                        MovieLogTextFormField(
+                        DuplicateCheckField(
                           controller: _nicknameController,
+                          state: viewModel.nickname,
                           label: '닉네임',
                           hint: '두 글자 이상 입력',
                           prefixIcon: Icons.person_outline,
-                          textInputAction: TextInputAction.next,
+                          availableMessage: '사용할 수 있는 닉네임입니다.',
                           validator: SignUpValidators.nickname,
-                          onChanged: (_) => setState(() {}),
+                          onChanged: (value) {
+                            viewModel.onNicknameChanged(value);
+                            setState(() {});
+                          },
+                          onCheck: () =>
+                              viewModel.checkNickname(_nicknameController.text),
                           onFieldSubmitted: (_) =>
                               _emailFocusNode.requestFocus(),
                         ),
                         const SizedBox(height: 16),
-                        MovieLogTextFormField(
+                        DuplicateCheckField(
                           controller: _emailController,
+                          state: viewModel.email,
                           focusNode: _emailFocusNode,
                           label: '이메일',
                           hint: 'movielog@example.com',
                           prefixIcon: Icons.mail_outline,
                           keyboardType: TextInputType.emailAddress,
-                          textInputAction: TextInputAction.next,
+                          availableMessage: '사용할 수 있는 이메일입니다.',
                           validator: SignUpValidators.email,
-                          onChanged: (_) => setState(() {}),
+                          onChanged: (value) {
+                            viewModel.onEmailChanged(value);
+                            setState(() {});
+                          },
+                          onCheck: () =>
+                              viewModel.checkEmail(_emailController.text),
                           onFieldSubmitted: (_) =>
                               _passwordFocusNode.requestFocus(),
                         ),
@@ -128,8 +146,12 @@ class _SignUpScreenState extends State<SignUpScreen> {
                               setState(() => _agreedToTerms = value),
                         ),
                         const SizedBox(height: 24),
-                        SignUpSubmitButton(
-                          onPressed: _canSubmit ? _submit : null,
+                        // Form 하단 버튼은 전체 너비를 사용합니다.
+                        MovieLogButton(
+                          label: '가입하기',
+                          width: double.infinity,
+                          height: 56,
+                          onPressed: _canSubmit(viewModel) ? _submit : null,
                         ),
                       ],
                     ),

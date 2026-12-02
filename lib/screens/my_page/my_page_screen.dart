@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../widgets/movielog_button.dart';
 import '../profile/profile_screen.dart';
 
 class MyPageScreen extends StatelessWidget {
@@ -9,17 +11,28 @@ class MyPageScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('마이페이지')),
-      body: const SingleChildScrollView(
-        padding: EdgeInsets.all(16),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
         child: Column(
           children: [
-            ProfileHeader(),
-            SizedBox(height: 16),
-            EditProfileButton(),
-            SizedBox(height: 32),
-            ProfileStats(),
-            SizedBox(height: 32),
-            FavoriteGenres(),
+            const ProfileHeader(),
+            const SizedBox(height: 16),
+            // 고정 너비 버튼 예시
+            MovieLogButton(label: '프로필 수정', width: 120, onPressed: () {}),
+            const SizedBox(height: 32),
+            const ProfileStats(),
+            const SizedBox(height: 24),
+            Card(
+              margin: EdgeInsets.zero,
+              child: ListTile(
+                leading: const Icon(Icons.star_outline_rounded),
+                title: const Text('내가 등록한 평점'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push('/my/ratings'),
+              ),
+            ),
+            const SizedBox(height: 32),
+            const FavoriteGenres(),
           ],
         ),
       ),

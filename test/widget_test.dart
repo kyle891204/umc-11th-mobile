@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 
 import 'package:movielog/screens/sign_up/sign_up_screen.dart';
 import 'package:movielog/screens/sign_up/sign_up_validators.dart';
+import 'package:movielog/view_models/sign_up_view_model.dart';
+import 'package:movielog/widgets/movielog_button.dart';
+
+import 'support/fake_member_services.dart';
 
 void main() {
   group('SignUpValidators', () {
@@ -23,11 +28,19 @@ void main() {
     });
   });
 
-  testWidgets('모든 입력이 유효하고 약관에 동의하면 가입 버튼이 활성화된다', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: SignUpScreen()));
+  testWidgets('형식이 유효하고 중복 확인과 약관 동의를 마치면 가입 버튼이 활성화된다', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ChangeNotifierProvider(
+          create: (_) => SignUpViewModel(FakeMemberCheckService()),
+          child: const SignUpScreen(),
+        ),
+      ),
+    );
 
-    FilledButton button() => tester.widget(find.byType(FilledButton));
-    expect(button().onPressed, isNull);
+    MovieLogButton submit() =>
+        tester.widget(find.widgetWithText(MovieLogButton, '가입하기'));
+    expect(submit().onPressed, isNull);
 
     final fields = find.byType(TextFormField);
     await tester.enterText(fields.at(0), '카일');
@@ -35,7 +48,13 @@ void main() {
     await tester.enterText(fields.at(2), 'password1');
     await tester.tap(find.byType(Checkbox));
     await tester.pump();
+    expect(submit().onPressed, isNull, reason: '중복 확인 전에는 비활성');
 
-    expect(button().onPressed, isNotNull);
+    await tester.tap(find.widgetWithText(MovieLogButton, '중복 확인').at(0));
+    await tester.tap(find.widgetWithText(MovieLogButton, '중복 확인').at(1));
+    await tester.pump();
+
+    expect(find.text('사용할 수 있는 닉네임입니다.'), findsOneWidget);
+    expect(submit().onPressed, isNotNull);
   });
 }
