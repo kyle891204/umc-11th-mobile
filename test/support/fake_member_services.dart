@@ -87,56 +87,62 @@ DioException commonError(int statusCode, String code, String message) {
   );
 }
 
-/// 메모리 안의 목록으로 동작하는 평점 Service
+/// 메모리 안의 목록으로 동작하는 평점 Service (v7)
 class FakeRatingApiService extends RatingApiService {
   FakeRatingApiService(List<RatingDto> ratings)
     : ratings = [...ratings],
-      super(Dio());
+      super(Dio(), Dio());
 
   final List<RatingDto> ratings;
   int? failStatus;
 
-  /// 이 ratingId들은 삭제·수정 시 403으로 실패합니다.
+  /// 이 ratingId들은 수정·삭제 시 403으로 실패합니다.
   final Set<int> forbiddenIds = {};
   final createdRequests = <CreateRatingRequest>[];
   DioException? createError;
+  DioException? writeError;
 
   @override
-  Future<List<RatingDto>> fetchMyRatings(int memberId) async {
+  Future<List<RatingDto>> fetchMemberRatings(int memberId) async {
     final status = failStatus;
     if (status != null) throw fakeDioError(status);
     return [...ratings];
   }
 
   @override
-  Future<void> createRating({
-    required int memberId,
-    required CreateRatingRequest request,
-  }) async {
+  Future<RatingDto> createRating(CreateRatingRequest request) async {
     final error = createError;
     if (error != null) throw error;
     createdRequests.add(request);
-    ratings.add(
-      fakeRating(
-        ratings.length + 100,
-        request.movieId,
-        comment: request.comment,
-      ),
+    final created = fakeRating(
+      ratings.length + 100,
+      request.movieId,
+      comment: request.comment,
     );
+    ratings.add(created);
+    return created;
+  }
+
+  void _checkWrite(int ratingId) {
+    final error = writeError;
+    if (error != null) throw error;
+    if (forbiddenIds.contains(ratingId)) {
+      throw commonError(403, 'RATING403_1', '본인이 작성한 평점만 수정하거나 삭제할 수 있습니다.');
+    }
+    if (!ratings.any((rating) => rating.ratingId == ratingId)) {
+      throw commonError(404, 'RATING404_1', '해당 평점을 찾을 수 없습니다.');
+    }
   }
 
   @override
-  Future<void> updateRating({
-    required int memberId,
+  Future<RatingDto> updateRating({
     required int ratingId,
     required UpdateRatingRequest request,
   }) async {
-    if (forbiddenIds.contains(ratingId)) {
-      throw commonError(403, 'COMMON403', '본인이 작성한 평점만 수정하거나 삭제할 수 있습니다.');
-    }
+    _checkWrite(ratingId);
     final index = ratings.indexWhere((rating) => rating.ratingId == ratingId);
     final old = ratings[index];
-    ratings[index] = RatingDto(
+    return ratings[index] = RatingDto(
       ratingId: ratingId,
       movieId: old.movieId,
       score: request.score,
@@ -146,13 +152,8 @@ class FakeRatingApiService extends RatingApiService {
   }
 
   @override
-  Future<void> deleteRating({
-    required int memberId,
-    required int ratingId,
-  }) async {
-    if (forbiddenIds.contains(ratingId)) {
-      throw commonError(403, 'COMMON403', '본인이 작성한 평점만 수정하거나 삭제할 수 있습니다.');
-    }
+  Future<void> deleteRating(int ratingId) async {
+    _checkWrite(ratingId);
     ratings.removeWhere((rating) => rating.ratingId == ratingId);
   }
 }

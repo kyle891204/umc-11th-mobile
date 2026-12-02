@@ -5,8 +5,12 @@ import 'package:dio/dio.dart';
 import 'package:movielog/data/models/rating_dto.dart';
 import 'package:movielog/data/models/rating_request.dart';
 import 'package:movielog/data/models/tmdb_movie_detail_dto.dart';
+import 'package:movielog/view_models/auth_view_model.dart';
 import 'package:movielog/view_models/load_status.dart';
 import 'package:movielog/view_models/my_ratings_view_model.dart';
+import 'package:movielog/view_models/session_ratings_store.dart';
+
+import 'support/fake_auth.dart';
 
 import 'support/fake_member_services.dart';
 import 'support/fake_tmdb_movie_service.dart';
@@ -37,16 +41,31 @@ void main() {
     expect(rating.createdAt.isUtc, isTrue);
   });
 
+  Future<MyRatingsViewModel> createViewModel(
+    FakeRatingApiService service, {
+    FakeTmdbMovieService? tmdb,
+    int? memberId = 42,
+    AuthViewModel? auth,
+    SessionRatingsStore? store,
+  }) async {
+    return MyRatingsViewModel(
+      service,
+      tmdb ?? _CountingTmdbService(),
+      auth ?? await signedInAuth(),
+      store ?? SessionRatingsStore(),
+      memberId: memberId,
+    );
+  }
+
   test('평점마다 TMDB 영화를 붙이고 같은 movieId는 한 번만 조회한다', () async {
     final tmdb = _CountingTmdbService();
-    final viewModel = MyRatingsViewModel(
+    final viewModel = await createViewModel(
       FakeRatingApiService([
         fakeRating(1, 550),
         fakeRating(2, 550),
         fakeRating(3, 680),
       ]),
-      tmdb,
-      1,
+      tmdb: tmdb,
     );
     await viewModel.load();
 
@@ -57,10 +76,9 @@ void main() {
 
   test('TMDB에 없는 영화가 있어도 평점은 유지하고 안내 문구를 남긴다', () async {
     final tmdb = _CountingTmdbService()..missing.add(13);
-    final viewModel = MyRatingsViewModel(
+    final viewModel = await createViewModel(
       FakeRatingApiService([fakeRating(1, 13)]),
-      tmdb,
-      1,
+      tmdb: tmdb,
     );
     await viewModel.load();
 
@@ -70,26 +88,34 @@ void main() {
   });
 
   test('빈 배열은 Empty, 404는 Error로 구분한다', () async {
-    final empty = MyRatingsViewModel(
-      FakeRatingApiService(const []),
-      FakeTmdbMovieService(),
-      1,
-    );
+    final empty = await createViewModel(FakeRatingApiService(const []));
     await empty.load();
     expect(empty.status, LoadStatus.empty);
 
-    final notFound = MyRatingsViewModel(
+    final notFound = await createViewModel(
       FakeRatingApiService(const [])..failStatus = 404,
-      FakeTmdbMovieService(),
-      999,
+      memberId: 999,
     );
     await notFound.load();
     expect(notFound.status, LoadStatus.error);
     expect(notFound.message, '존재하지 않는 회원입니다.');
   });
 
-  group('v6 평점 요청 모델', () {
-    test('빈 코멘트는 등록 body에서 생략한다', () {
+  test('memberId를 모르면 이번 세션에서 등록한 평점만 보여준다', () async {
+    final store = SessionRatingsStore()..upsert(fakeRating(7, 550));
+    final viewModel = await createViewModel(
+      FakeRatingApiService([fakeRating(1, 680)]),
+      memberId: null,
+      store: store,
+    );
+    await viewModel.load();
+
+    expect(viewModel.isSessionOnly, isTrue);
+    expect(viewModel.ratings.map((entry) => entry.rating.ratingId), [7]);
+  });
+
+  group('v7 평점 요청 모델', () {
+    test('빈 코멘트는 등록 body에서 생략하고 memberId를 넣지 않는다', () {
       expect(
         const CreateRatingRequest(
           movieId: 550,
@@ -116,6 +142,7 @@ void main() {
 
   group('수정·삭제', () {
     late FakeRatingApiService service;
+    late AuthViewModel auth;
     late MyRatingsViewModel viewModel;
 
     setUp(() async {
@@ -123,7 +150,8 @@ void main() {
         fakeRating(1, 550, comment: '좋아요'),
         fakeRating(2, 680),
       ]);
-      viewModel = MyRatingsViewModel(service, FakeTmdbMovieService(), 42);
+      auth = await signedInAuth();
+      viewModel = await createViewModel(service, auth: auth);
       await viewModel.load();
     });
 
@@ -139,7 +167,7 @@ void main() {
       expect(viewModel.status, LoadStatus.empty);
     });
 
-    test('403은 서버 message를 남기고 예외를 다시 던진다', () async {
+    test('RATING403_1은 서버 message를 남기고 로그아웃하지 않는다', () async {
       service.forbiddenIds.add(1);
       await expectLater(
         viewModel.deleteRating(1),
@@ -147,6 +175,16 @@ void main() {
       );
       expect(viewModel.message, '본인이 작성한 평점만 수정하거나 삭제할 수 있습니다.');
       expect(viewModel.ratings.length, 2);
+      expect(auth.status, AuthStatus.signedIn);
+    });
+
+    test('세션 만료(401)는 세션을 정리한다', () async {
+      service.writeError = expiredError();
+      await expectLater(
+        viewModel.deleteRating(1),
+        throwsA(isA<DioException>()),
+      );
+      expect(auth.status, AuthStatus.signedOut);
     });
 
     test('다중 삭제 중 일부만 실패하면 실패한 항목만 선택 상태로 남는다', () async {
