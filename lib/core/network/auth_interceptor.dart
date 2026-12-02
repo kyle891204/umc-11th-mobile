@@ -8,12 +8,23 @@ class AuthInterceptor extends Interceptor {
 
   final TokenStorage _storage;
 
+  static final _favoriteMoviePath = RegExp(r'^/v8/favorites/[1-9]\d*$');
+
   static bool isProtected(RequestOptions options) {
+    // MovieLog 서버가 아닌 곳(TMDB 등)에는 JWT를 붙이지 않습니다.
     if (options.uri.host != 'workbook.devnoco.com') return false;
     final path = options.uri.path;
-    return path == '/v7/members/me' ||
-        path == '/v7/ratings' ||
-        path.startsWith('/v7/ratings/');
+    final method = options.method.toUpperCase();
+    final memberAndRatings =
+        path == '/v8/members/me' ||
+        path == '/v8/ratings' ||
+        path.startsWith('/v8/ratings/');
+    final favorites =
+        (path == '/v8/favorites' && (method == 'GET' || method == 'POST')) ||
+        (_favoriteMoviePath.hasMatch(path) &&
+            (method == 'GET' || method == 'DELETE'));
+    final movieRecord = path == '/v8/movie-records' && method == 'POST';
+    return memberAndRatings || favorites || movieRecord;
   }
 
   @override

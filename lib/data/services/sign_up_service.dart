@@ -15,7 +15,7 @@ class SignUpService {
   Future<bool> checkNickname(String nickname) async {
     final encoded = Uri.encodeComponent(nickname.trim());
     final response = await _dio.get<Map<String, dynamic>>(
-      '/v7/members/nickname/$encoded',
+      '/v8/members/nickname/$encoded',
     );
     return CheckResult.fromJson(response.data!).available;
   }
@@ -23,7 +23,7 @@ class SignUpService {
   Future<bool> checkEmail(String email) async {
     final encoded = Uri.encodeComponent(email.trim());
     final response = await _dio.get<Map<String, dynamic>>(
-      '/v7/members/email/$encoded',
+      '/v8/members/email/$encoded',
     );
     return CheckResult.fromJson(response.data!).available;
   }
@@ -32,7 +32,7 @@ class SignUpService {
     CreateMemberRequest request,
   ) async {
     final response = await _dio.post<Map<String, dynamic>>(
-      '/v7/members',
+      '/v8/members',
       data: request.toJson(),
     );
     return CommonResponse.fromJson(

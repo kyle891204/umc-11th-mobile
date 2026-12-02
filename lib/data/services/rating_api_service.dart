@@ -31,7 +31,7 @@ class RatingApiService {
 
   Future<List<RatingDto>> fetchMemberRatings(int memberId) async {
     final response = await _publicDio.get<Object?>(
-      '/v7/members/$memberId/ratings',
+      '/v8/members/$memberId/ratings',
     );
     return parseRatingList(response.data);
   }
@@ -39,7 +39,7 @@ class RatingApiService {
   /// body에 memberId를 넣지 않습니다. 사용자는 Authorization 헤더로 식별됩니다.
   Future<RatingDto> createRating(CreateRatingRequest request) async {
     final response = await _authDio.post<Object?>(
-      '/v7/ratings',
+      '/v8/ratings',
       data: request.toJson(),
     );
     return parseRatingResult(response.data);
@@ -51,15 +51,15 @@ class RatingApiService {
     required UpdateRatingRequest request,
   }) async {
     final response = await _authDio.patch<Object?>(
-      '/v7/ratings/$ratingId',
+      '/v8/ratings/$ratingId',
       data: request.toJson(),
     );
     return parseRatingResult(response.data);
   }
 
-  /// v7 삭제 성공은 204가 아니라 result가 null인 200입니다.
+  /// v7부터 삭제 성공은 204가 아니라 result가 null인 200입니다.
   Future<void> deleteRating(int ratingId) async {
-    final response = await _authDio.delete<Object?>('/v7/ratings/$ratingId');
+    final response = await _authDio.delete<Object?>('/v8/ratings/$ratingId');
     if (response.statusCode != 200) {
       throw StateError('예상하지 못한 삭제 응답: ${response.statusCode}');
     }
