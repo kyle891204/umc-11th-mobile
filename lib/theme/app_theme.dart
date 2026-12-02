@@ -8,6 +8,17 @@ abstract final class AppTheme {
     useMaterial3: true,
     fontFamily: 'Manrope',
     scaffoldBackgroundColor: AppColors.warmWhite,
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: AppColors.violet,
+      primary: AppColors.violet,
+      surface: AppColors.warmWhite,
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+    ),
     appBarTheme: const AppBarTheme(
       backgroundColor: AppColors.warmWhite,
       foregroundColor: AppColors.black,
