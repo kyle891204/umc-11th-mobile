@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../theme/app_text_styles.dart';
+import '../../view_models/favorite_detail_view_model.dart';
 import '../../view_models/load_status.dart';
 import '../../view_models/movie_detail_view_model.dart';
 import '../../view_models/submit_status.dart';
@@ -17,19 +18,13 @@ class MovieDetailScreen extends StatefulWidget {
 }
 
 class _MovieDetailScreenState extends State<MovieDetailScreen> {
-  // TODO(9주차): 즐겨찾기는 v8 API와 연결합니다. 지금은 화면 내부 상태로만 관리합니다.
-  bool _isFavorite = false;
-
-  void _toggleFavorite() {
-    setState(() => _isFavorite = !_isFavorite);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          content: Text(_isFavorite ? '즐겨찾기에 추가했어요.' : '즐겨찾기에서 삭제했어요.'),
-        ),
-      );
+  @override
+  void initState() {
+    super.initState();
+    // build가 아니라 화면이 처음 만들어질 때 서버의 즐겨찾기 여부를 한 번 조회합니다.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<FavoriteDetailViewModel>().load();
+    });
   }
 
   Future<void> _openRatingDialog() async {
@@ -60,16 +55,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     final movie = viewModel.movie;
 
     return Scaffold(
-      appBar: AppBar(
-        actions: [
-          if (movie != null)
-            IconButton(
-              tooltip: '즐겨찾기',
-              icon: Icon(_isFavorite ? Icons.bookmark : Icons.bookmark_border),
-              onPressed: _toggleFavorite,
-            ),
-        ],
-      ),
+      appBar: AppBar(),
       body: switch (viewModel.status) {
         LoadStatus.idle ||
         LoadStatus.loading => const Center(child: CircularProgressIndicator()),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 
 import 'package:movielog/data/models/tmdb_genre_dto.dart';
@@ -37,6 +39,9 @@ class FakeTmdbMovieService extends TmdbMovieService {
   final requestedGenres = <int?>[];
   bool fail = false;
 
+  /// 설정하면 complete될 때까지 discover 응답을 미룹니다.
+  Completer<void>? discoverGate;
+
   /// 페이지 사이에 중복 id가 섞이도록 페이지마다 5개씩 겹치게 만듭니다.
   @override
   Future<TmdbMoviePageDto> discoverMovies({
@@ -45,7 +50,9 @@ class FakeTmdbMovieService extends TmdbMovieService {
   }) async {
     requestedPages.add(page);
     requestedGenres.add(genreId);
-    if (fail) throw fakeDioError();
+    final gate = discoverGate;
+    if (gate != null) await gate.future;
+    if (fail || failingPages.contains(page)) throw fakeDioError();
     final start = (page - 1) * (pageSize - 5);
     return TmdbMoviePageDto(
       page: page,
@@ -55,6 +62,37 @@ class FakeTmdbMovieService extends TmdbMovieService {
       ],
       totalPages: totalPages,
       totalResults: totalPages * pageSize,
+    );
+  }
+
+  final searchQueries = <String>[];
+
+  /// 이 page 번호는 실패합니다.
+  final Set<int> failingPages = {};
+
+  @override
+  Future<TmdbMoviePageDto> searchMovies({
+    required int page,
+    required String query,
+  }) async {
+    searchQueries.add(query);
+    if (fail || failingPages.contains(page)) throw fakeDioError();
+    if (query == '없는영화') {
+      return const TmdbMoviePageDto(
+        page: 1,
+        results: [],
+        totalPages: 0,
+        totalResults: 0,
+      );
+    }
+    return TmdbMoviePageDto(
+      page: page,
+      results: [
+        for (var i = 0; i < 3; i++)
+          fakeMovie(page * 10 + i, title: '$query $page-$i'),
+      ],
+      totalPages: 2,
+      totalResults: 6,
     );
   }
 

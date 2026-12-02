@@ -37,6 +37,23 @@ class TmdbMovieService {
     return TmdbMoviePageDto.fromJson(response.data!);
   }
 
+  /// 검색어가 비어 있으면 호출하지 않습니다. (ViewModel에서 먼저 막습니다.)
+  Future<TmdbMoviePageDto> searchMovies({
+    required int page,
+    required String query,
+  }) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/search/movie',
+      queryParameters: {
+        'query': query,
+        'page': page,
+        'language': 'ko-KR',
+        'include_adult': false,
+      },
+    );
+    return TmdbMoviePageDto.fromJson(response.data!);
+  }
+
   Future<List<TmdbGenreDto>> fetchGenres() async {
     final response = await _dio.get<Map<String, dynamic>>(
       '/genre/movie/list',

@@ -3,8 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'package:movielog/core/session/auth_session_bridge.dart';
+import 'package:movielog/core/session/session_guard.dart';
 import 'package:movielog/core/storage/token_storage.dart';
 import 'package:movielog/data/services/auth_api_service.dart';
+import 'package:movielog/data/services/favorite_api_service.dart';
 import 'package:movielog/data/services/member_api_service.dart';
 import 'package:movielog/data/services/rating_api_service.dart';
 import 'package:movielog/data/services/sign_up_service.dart';
@@ -23,7 +26,15 @@ import 'fake_tmdb_movie_service.dart';
 
 /// 실제 앱과 같은 Provider·Router 구성을 Fake Service로 띄웁니다.
 class TestApp extends StatefulWidget {
-  const TestApp({super.key, this.storage, this.ratings, this.memberFetchError});
+  const TestApp({
+    super.key,
+    this.storage,
+    this.ratings,
+    this.memberFetchError,
+    this.favorites,
+  });
+
+  final FakeFavoriteApiService? favorites;
 
   final MemoryTokenStorage? storage;
   final FakeRatingApiService? ratings;
@@ -41,16 +52,24 @@ class _TestAppState extends State<TestApp> {
     ..fetchError = widget.memberFetchError;
   late final auth = AuthViewModel(FakeAuthApiService(), memberApi, storage);
   late final GoRouter router = AppRouter.createRouter(auth);
+  late final bridge = AuthSessionBridge(
+    authSignals: auth,
+    sessionVersion: () => auth.sessionVersion,
+    verifiedEmail: () =>
+        auth.status == AuthStatus.signedIn ? auth.member?.email : null,
+  );
 
   @override
   void initState() {
     super.initState();
+    bridge; // AuthViewModel 알림을 처음부터 듣게 합니다.
     auth.restoreSession();
   }
 
   @override
   void dispose() {
     router.dispose();
+    bridge.dispose();
     super.dispose();
   }
 
@@ -71,6 +90,10 @@ class _TestAppState extends State<TestApp> {
         ChangeNotifierProvider(create: (_) => LearningMemberSession()),
         ChangeNotifierProvider(create: (_) => SessionRatingsStore()),
         ChangeNotifierProvider<AuthViewModel>.value(value: auth),
+        Provider<SessionGuard>.value(value: bridge.guard),
+        Provider<FavoriteApiService>(
+          create: (_) => widget.favorites ?? FakeFavoriteApiService(),
+        ),
       ],
       child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
     );
