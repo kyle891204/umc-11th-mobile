@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../widgets/common_app_bar.dart';
 import '../../widgets/movielog_text_form_field.dart';
@@ -48,10 +49,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
     if (!isValid) return;
     FocusScope.of(context).unfocus();
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('${_nicknameController.text.trim()}님, 가입 준비가 완료되었어요.'),
-      ),
+      SnackBar(content: Text('${_nicknameController.text.trim()}님, 환영해요!')),
     );
+    // 가입 후 뒤로 가기로 회원가입 화면에 돌아오지 않도록 go로 이동합니다.
+    context.go('/home');
   }
 
   @override
