@@ -7,10 +7,26 @@ import '../../../theme/app_text_styles.dart';
 import '../../../widgets/tmdb_poster_image.dart';
 
 class RatingCard extends StatelessWidget {
-  const RatingCard({super.key, required this.entry, this.onTap});
+  const RatingCard({
+    super.key,
+    required this.entry,
+    this.onTap,
+    this.onEdit,
+    this.onDelete,
+    this.isSelecting = false,
+    this.isSelected = false,
+    this.onSelectedChanged,
+  });
 
   final RatingWithMovie entry;
   final VoidCallback? onTap;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
+
+  /// 편집 모드에서는 수정·삭제 버튼 대신 Checkbox를 보여줍니다.
+  final bool isSelecting;
+  final bool isSelected;
+  final ValueChanged<bool>? onSelectedChanged;
 
   static String _formatDate(DateTime date) {
     final local = date.toLocal();
@@ -25,7 +41,7 @@ class RatingCard extends StatelessWidget {
     final comment = rating.comment;
 
     return InkWell(
-      onTap: onTap,
+      onTap: isSelecting ? () => onSelectedChanged?.call(!isSelected) : onTap,
       borderRadius: BorderRadius.circular(16),
       child: Container(
         padding: const EdgeInsets.all(12),
@@ -82,6 +98,26 @@ class RatingCard extends StatelessWidget {
                 ],
               ),
             ),
+            if (isSelecting)
+              Checkbox(
+                value: isSelected,
+                onChanged: (value) => onSelectedChanged?.call(value ?? false),
+              )
+            else
+              Column(
+                children: [
+                  IconButton(
+                    tooltip: '수정',
+                    icon: const Icon(Icons.edit_outlined),
+                    onPressed: onEdit,
+                  ),
+                  IconButton(
+                    tooltip: '삭제',
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: onDelete,
+                  ),
+                ],
+              ),
           ],
         ),
       ),

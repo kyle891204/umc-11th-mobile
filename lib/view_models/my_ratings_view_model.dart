@@ -1,14 +1,12 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
+import '../data/models/rating_request.dart';
 import '../data/models/rating_with_movie.dart';
 import '../data/models/tmdb_movie_detail_dto.dart';
 import '../data/services/rating_api_service.dart';
 import '../data/services/tmdb_movie_service.dart';
 import 'load_status.dart';
-
-/// 인증된 '내 계정'이 아닌 학습용 데이터입니다.
-const int sampleMemberId = 1;
 
 class MyRatingsViewModel extends ChangeNotifier {
   MyRatingsViewModel(this._service, this._movieService, this.memberId);
@@ -25,6 +23,14 @@ class MyRatingsViewModel extends ChangeNotifier {
   List<RatingWithMovie> ratings = const [];
   LoadStatus status = LoadStatus.idle;
   String? message;
+
+  /// 저장은 성공했지만 목록 재조회가 실패했을 때의 안내
+  String? refreshWarning;
+
+  /// Challenge: 다중 선택 삭제
+  bool isEditing = false;
+  final Set<int> selectedRatingIds = {};
+  bool isDeletingSelected = false;
 
   Future<void> load() async {
     final version = ++_requestVersion;
@@ -73,5 +79,93 @@ class MyRatingsViewModel extends ChangeNotifier {
     _disposed = true;
     _requestVersion++;
     super.dispose();
+  }
+
+  Future<void> _refreshAfterWrite() async {
+    await load();
+    if (_disposed) return;
+    refreshWarning = status == LoadStatus.error
+        ? '저장은 완료됐지만 목록을 불러오지 못했습니다. 조회만 다시 시도해 주세요.'
+        : null;
+    notifyListeners();
+  }
+
+  /// 쓰기 실패만 rethrow해서 Dialog가 실패로 처리하게 합니다. 재조회 실패는 다시 던지지 않습니다.
+  Future<void> updateRating({
+    required int ratingId,
+    required int score,
+    String? comment,
+  }) async {
+    try {
+      await _service.updateRating(
+        memberId: memberId,
+        ratingId: ratingId,
+        request: UpdateRatingRequest(score: score, comment: comment),
+      );
+    } on DioException catch (error) {
+      await _handleWriteError(error);
+      rethrow;
+    }
+    await _refreshAfterWrite();
+  }
+
+  Future<void> deleteRating(int ratingId) async {
+    try {
+      await _service.deleteRating(memberId: memberId, ratingId: ratingId);
+    } on DioException catch (error) {
+      await _handleWriteError(error);
+      rethrow;
+    }
+    await _refreshAfterWrite();
+  }
+
+  /// 403·404면 목록을 다시 맞춘 뒤 서버 message를 남깁니다. (재조회가 message를 지우지 않도록 순서를 지킵니다.)
+  Future<void> _handleWriteError(DioException error) async {
+    if (_disposed) return;
+    if (shouldRefreshAfterRatingError(error)) await load();
+    if (_disposed) return;
+    message = writeErrorMessage(error);
+    notifyListeners();
+  }
+
+  void startEditing() {
+    isEditing = true;
+    selectedRatingIds.clear();
+    notifyListeners();
+  }
+
+  void cancelEditing() {
+    isEditing = false;
+    selectedRatingIds.clear();
+    notifyListeners();
+  }
+
+  void toggleSelected(int ratingId) {
+    if (!selectedRatingIds.remove(ratingId)) selectedRatingIds.add(ratingId);
+    notifyListeners();
+  }
+
+  /// 선택한 항목을 순서대로 삭제합니다. 실패한 항목은 선택 상태로 남기고 실패 개수를 반환합니다.
+  Future<int> deleteSelectedRatings() async {
+    if (isDeletingSelected || selectedRatingIds.isEmpty) return 0;
+    isDeletingSelected = true;
+    notifyListeners();
+    var failed = 0;
+    try {
+      for (final ratingId in selectedRatingIds.toList()) {
+        try {
+          await _service.deleteRating(memberId: memberId, ratingId: ratingId);
+          selectedRatingIds.remove(ratingId);
+        } on DioException {
+          failed++;
+        }
+      }
+    } finally {
+      isDeletingSelected = false;
+      if (selectedRatingIds.isEmpty) isEditing = false;
+      if (!_disposed) notifyListeners();
+    }
+    await _refreshAfterWrite();
+    return failed;
   }
 }

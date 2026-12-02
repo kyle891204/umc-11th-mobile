@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -10,6 +10,7 @@ import '../screens/my_page/my_page_screen.dart';
 import '../screens/my_ratings/my_ratings_screen.dart';
 import '../screens/sign_up/sign_up_screen.dart';
 import '../screens/start/start_screen.dart';
+import '../view_models/learning_member_session.dart';
 import '../view_models/movie_detail_view_model.dart';
 import '../view_models/movie_home_view_model.dart';
 import '../view_models/movie_list_view_model.dart';
@@ -74,14 +75,22 @@ class AppRouter {
                     path: 'ratings', // 최종 경로: /my/ratings
                     // root Navigator 위에 표시해 하단 NavigationBar를 가립니다.
                     parentNavigatorKey: rootNavigatorKey,
-                    builder: (context, state) => ChangeNotifierProvider(
-                      create: (context) => MyRatingsViewModel(
-                        context.read(),
-                        context.read(),
-                        sampleMemberId,
-                      )..load(),
-                      child: const MyRatingsScreen(),
-                    ),
+                    builder: (context, state) {
+                      final memberId = context
+                          .read<LearningMemberSession>()
+                          .memberId;
+                      if (memberId == null) {
+                        return const _SignUpRequiredScreen();
+                      }
+                      return ChangeNotifierProvider(
+                        create: (context) => MyRatingsViewModel(
+                          context.read(),
+                          context.read(),
+                          memberId,
+                        )..load(),
+                        child: const MyRatingsScreen(),
+                      );
+                    },
                   ),
                 ],
               ),
@@ -95,11 +104,37 @@ class AppRouter {
         builder: (context, state) => ChangeNotifierProvider(
           create: (context) => MovieDetailViewModel(
             context.read(),
+            context.read(),
             movieId: int.tryParse(state.pathParameters['movieId']!),
+            memberId: context.read<LearningMemberSession>().memberId,
           )..load(),
           child: const MovieDetailScreen(),
         ),
       ),
     ],
   );
+}
+
+class _SignUpRequiredScreen extends StatelessWidget {
+  const _SignUpRequiredScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(centerTitle: true, title: const Text('내가 등록한 평점')),
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('학습용 회원가입이 필요합니다.'),
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: () => context.go('/register'),
+              child: const Text('회원가입하러 가기'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
