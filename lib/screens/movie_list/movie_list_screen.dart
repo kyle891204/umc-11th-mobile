@@ -1,191 +1,103 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
-import '../../data/mock_movies.dart';
-import '../../models/movie.dart';
-import '../../preferences/genre_preference.dart';
-import '../../services/fake_movie_service.dart';
+import '../../view_models/load_status.dart';
+import '../../view_models/movie_list_view_model.dart';
 import 'widgets/genre_chip_bar.dart';
 import 'widgets/movie_grid.dart';
 import 'widgets/movie_list_states.dart';
 
-class MovieListInitialData {
-  const MovieListInitialData({
-    required this.movies,
-    required this.selectedGenre,
-    required this.sort,
-  });
-
-  final List<Movie> movies;
-  final String selectedGenre;
-  final MovieSort sort;
-}
-
 class MovieListScreen extends StatefulWidget {
-  const MovieListScreen({
-    super.key,
-    this.movieService = const FakeMovieService(),
-    this.genrePreference,
-  });
-
-  final FakeMovieService movieService;
-  final GenrePreference? genrePreference;
+  const MovieListScreen({super.key});
 
   @override
   State<MovieListScreen> createState() => _MovieListScreenState();
 }
 
 class _MovieListScreenState extends State<MovieListScreen> {
-  late final GenrePreference _genrePreference =
-      widget.genrePreference ?? GenrePreference();
-  late Future<MovieListInitialData> _initialFuture;
-
-  /// 디버그 빌드에서 Empty·Error 상태를 확인하기 위한 모드
-  MovieLoadMode _loadMode = MovieLoadMode.success;
-  String? _selectedGenre;
-  MovieSort? _sort;
-  bool _isGrid = true;
+  late final MovieListViewModel _viewModel = context.read<MovieListViewModel>();
+  bool _isDialogOpen = false;
 
   @override
   void initState() {
     super.initState();
-    // Future는 build가 아니라 initState에서 한 번만 만듭니다.
-    _initialFuture = _loadInitialData();
+    _viewModel.addListener(_showRetryDialogIfNeeded);
   }
 
-  /// 영화 목록과 저장된 장르·정렬은 서로 의존하지 않으므로 Future.wait로 함께 시작합니다.
-  Future<MovieListInitialData> _loadInitialData() async {
-    final results = await Future.wait<Object>([
-      widget.movieService.fetchMovies(mode: _loadMode),
-      _genrePreference.read(),
-      _genrePreference.readSort(),
-    ]);
-    return MovieListInitialData(
-      movies: results[0] as List<Movie>,
-      selectedGenre: results[1] as String,
-      sort: results[2] as MovieSort,
+  @override
+  void dispose() {
+    _viewModel.removeListener(_showRetryDialogIfNeeded);
+    super.dispose();
+  }
+
+  /// 새로고침이 실패해도 기존 목록은 유지하고 재시도 Dialog만 띄웁니다.
+  Future<void> _showRetryDialogIfNeeded() async {
+    final error = _viewModel.refreshError;
+    if (error == null || _isDialogOpen || !mounted) return;
+    _viewModel.clearRefreshError();
+    _isDialogOpen = true;
+    final retry = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        icon: const Icon(Icons.wifi_off_rounded),
+        title: const Text('요청에 실패했어요'),
+        content: Text('$error\n네트워크 상태를 확인한 뒤 다시 시도해주세요.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('취소'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('재시도'),
+          ),
+        ],
+      ),
     );
-  }
-
-  /// 재시도할 때만 새로운 Future를 만듭니다.
-  void _retry() {
-    setState(() {
-      _initialFuture = _loadInitialData();
-    });
-  }
-
-  Future<void> _refresh() async {
-    _retry();
-    try {
-      await _initialFuture;
-    } catch (_) {
-      // 오류 화면은 FutureBuilder가 표시합니다.
-    }
-  }
-
-  Future<void> _selectGenre(String genre) async {
-    setState(() => _selectedGenre = genre);
-    await _genrePreference.save(genre);
-  }
-
-  Future<void> _selectSort(MovieSort sort) async {
-    setState(() => _sort = sort);
-    await _genrePreference.saveSort(sort);
-  }
-
-  List<Movie> _visibleMovies(List<Movie> source, String genre, MovieSort sort) {
-    final filtered = genre == GenrePreference.allGenres
-        ? [...source]
-        : source.where((movie) => movie.genre == genre).toList();
-    switch (sort) {
-      case MovieSort.latest:
-        filtered.sort((a, b) => b.year.compareTo(a.year));
-      case MovieSort.rating:
-        filtered.sort((a, b) => b.averageRating.compareTo(a.averageRating));
-      case MovieSort.title:
-        filtered.sort((a, b) => a.title.compareTo(b.title));
-    }
-    return filtered;
+    _isDialogOpen = false;
+    if (retry == true) await _viewModel.retry();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('영화'),
-        actions: [
-          IconButton(
-            tooltip: _isGrid ? '목록으로 보기' : '격자로 보기',
-            icon: Icon(_isGrid ? Icons.view_list : Icons.grid_view),
-            onPressed: () => setState(() => _isGrid = !_isGrid),
-          ),
-          PopupMenuButton<MovieSort>(
-            tooltip: '정렬',
-            icon: const Icon(Icons.sort),
-            onSelected: _selectSort,
-            itemBuilder: (_) => [
-              for (final sort in MovieSort.values)
-                PopupMenuItem(value: sort, child: Text(sort.label)),
-            ],
-          ),
-          if (kDebugMode)
-            PopupMenuButton<MovieLoadMode>(
-              tooltip: '로드 모드 (디버그)',
-              icon: const Icon(Icons.bug_report_outlined),
-              onSelected: (mode) {
-                _loadMode = mode;
-                _retry();
-              },
-              itemBuilder: (_) => [
-                for (final mode in MovieLoadMode.values)
-                  PopupMenuItem(value: mode, child: Text(mode.name)),
-              ],
+      appBar: AppBar(title: const Text('영화')),
+      body: Consumer<MovieListViewModel>(
+        builder: (context, viewModel, child) {
+          final content = switch (viewModel.status) {
+            LoadStatus.idle || LoadStatus.loading => const MovieListLoading(),
+            LoadStatus.error => MovieListError(
+              message: viewModel.message,
+              onRetry: viewModel.loadInitial,
             ),
-        ],
-      ),
-      body: FutureBuilder<MovieListInitialData>(
-        future: _initialFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const MovieListLoading();
-          }
-          if (snapshot.hasError) {
-            return RefreshIndicator(
-              onRefresh: _refresh,
-              child: MovieListError(onRetry: _retry),
-            );
-          }
-          final data = snapshot.data;
-          if (data == null || data.movies.isEmpty) {
-            return RefreshIndicator(
-              onRefresh: _refresh,
-              child: const MovieListEmpty(),
-            );
-          }
-
-          final genre = _selectedGenre ?? data.selectedGenre;
-          final sort = _sort ?? data.sort;
-          final visible = _visibleMovies(data.movies, genre, sort);
+            LoadStatus.empty => const MovieListEmpty(
+              message: '해당 장르의 영화가 없어요.',
+            ),
+            LoadStatus.success => MovieGrid(
+              movies: viewModel.movies,
+              // 배열 index가 아니라 TMDB id를 Path Parameter로 전달합니다.
+              onTap: (movie) => context.push('/movies/${movie.id}'),
+            ),
+          };
 
           return Column(
             children: [
-              GenreChipBar(
-                genres: const [GenrePreference.allGenres, ...movieGenres],
-                selected: genre,
-                onSelected: _selectGenre,
-              ),
-              Expanded(
-                child: RefreshIndicator(
-                  onRefresh: _refresh,
-                  child: visible.isEmpty
-                      ? const MovieListEmpty(message: '선택한 장르의 영화가 없어요.')
-                      : MovieGrid(
-                          movies: visible,
-                          isGrid: _isGrid,
-                          onTap: (movie) => context.push('/movies/${movie.id}'),
-                        ),
+              if (viewModel.genres.isNotEmpty)
+                GenreChipBar(
+                  genres: viewModel.genres,
+                  selectedGenreId: viewModel.selectedGenreId,
+                  enabled: !viewModel.isLoading,
+                  onSelected: viewModel.selectGenre,
                 ),
+              Expanded(
+                // Loading 중에는 Pull to Refresh가 동작하지 않도록 RefreshIndicator를 붙이지 않습니다.
+                child: viewModel.isLoading
+                    ? content
+                    : RefreshIndicator(
+                        onRefresh: viewModel.refresh,
+                        child: content,
+                      ),
               ),
             ],
           );

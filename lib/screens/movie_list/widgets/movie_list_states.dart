@@ -59,15 +59,16 @@ class MovieListEmpty extends StatelessWidget {
 
 /// 내부 Exception 내용은 보여주지 않고, 사용자가 할 수 있는 행동(다시 시도)을 제공합니다.
 class MovieListError extends StatelessWidget {
-  const MovieListError({super.key, required this.onRetry});
+  const MovieListError({super.key, required this.onRetry, this.message});
 
   final VoidCallback onRetry;
+  final String? message;
 
   @override
   Widget build(BuildContext context) {
     return _CenteredMessage(
       icon: Icons.error_outline,
-      message: '영화를 불러오지 못했습니다.\n잠시 후 다시 시도해주세요.',
+      message: message ?? '영화를 불러오지 못했습니다.\n잠시 후 다시 시도해주세요.',
       action: FilledButton(onPressed: onRetry, child: const Text('다시 시도')),
     );
   }

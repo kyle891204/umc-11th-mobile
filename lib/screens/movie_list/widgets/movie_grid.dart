@@ -1,35 +1,16 @@
 import 'package:flutter/material.dart';
 
-import '../../../models/movie.dart';
+import '../../../data/models/tmdb_movie_dto.dart';
 import '../../../widgets/movie_card.dart';
-import 'movie_list_tile.dart';
 
 class MovieGrid extends StatelessWidget {
-  const MovieGrid({
-    super.key,
-    required this.movies,
-    required this.onTap,
-    this.isGrid = true,
-  });
+  const MovieGrid({super.key, required this.movies, required this.onTap});
 
-  final List<Movie> movies;
-  final ValueChanged<Movie> onTap;
-  final bool isGrid;
+  final List<TmdbMovieDto> movies;
+  final ValueChanged<TmdbMovieDto> onTap;
 
   @override
   Widget build(BuildContext context) {
-    if (!isGrid) {
-      return ListView.separated(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
-        itemCount: movies.length,
-        separatorBuilder: (_, _) => const Divider(height: 24),
-        itemBuilder: (context, index) => MovieListTile(
-          movie: movies[index],
-          onTap: () => onTap(movies[index]),
-        ),
-      );
-    }
     return GridView.builder(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(16),
