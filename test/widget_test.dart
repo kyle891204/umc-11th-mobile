@@ -22,9 +22,15 @@ void main() {
       expect(SignUpValidators.email('kyle@movielog.com'), isNull);
     });
 
-    test('비밀번호는 8자 이상이어야 한다', () {
-      expect(SignUpValidators.password('1234567'), isNotNull);
-      expect(SignUpValidators.password('12345678'), isNull);
+    test('비밀번호는 8자 이상이고 대·소문자, 숫자, 특수문자를 포함해야 한다', () {
+      expect(SignUpValidators.password('Umc123!'), isNotNull);
+      expect(SignUpValidators.password('umc12345!'), isNotNull);
+      expect(SignUpValidators.password('Umc1234!'), isNull);
+    });
+
+    test('닉네임은 12자 이하여야 한다', () {
+      expect(SignUpValidators.nickname('가나다라마바사아자차카타'), isNull);
+      expect(SignUpValidators.nickname('가나다라마바사아자차카타파'), isNotNull);
     });
   });
 
@@ -32,7 +38,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: ChangeNotifierProvider(
-          create: (_) => SignUpViewModel(FakeMemberCheckService()),
+          create: (_) => SignUpViewModel(FakeSignUpService()),
           child: const SignUpScreen(),
         ),
       ),
@@ -45,7 +51,7 @@ void main() {
     final fields = find.byType(TextFormField);
     await tester.enterText(fields.at(0), '카일');
     await tester.enterText(fields.at(1), 'kyle@movielog.com');
-    await tester.enterText(fields.at(2), 'password1');
+    await tester.enterText(fields.at(2), 'Umc1234!');
     await tester.tap(find.byType(Checkbox));
     await tester.pump();
     expect(submit().onPressed, isNull, reason: '중복 확인 전에는 비활성');
