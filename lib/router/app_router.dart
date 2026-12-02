@@ -2,23 +2,29 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../core/session/session_guard.dart';
 import '../screens/edit_profile/edit_profile_screen.dart';
+import '../screens/favorites/favorites_screen.dart';
 import '../screens/home/home_screen.dart';
 import '../screens/login/login_screen.dart';
 import '../screens/main/main_screen.dart';
 import '../screens/movie_detail/movie_detail_screen.dart';
 import '../screens/movie_list/movie_list_screen.dart';
+import '../screens/movie_search/movie_search_screen.dart';
 import '../screens/my_page/my_page_screen.dart';
 import '../screens/my_ratings/my_ratings_screen.dart';
 import '../screens/sign_up/sign_up_screen.dart';
 import '../screens/splash/splash_screen.dart';
 import '../view_models/auth_view_model.dart';
 import '../view_models/edit_profile_view_model.dart';
+import '../view_models/favorite_detail_view_model.dart';
+import '../view_models/favorites_view_model.dart';
 import '../view_models/learning_member_session.dart';
 import '../view_models/movie_detail_view_model.dart';
 import '../view_models/movie_home_view_model.dart';
 import '../view_models/movie_list_view_model.dart';
 import '../view_models/my_ratings_view_model.dart';
+import '../view_models/paged_movies_view_model.dart';
 import '../view_models/sign_up_view_model.dart';
 import '../widgets/movielog_button.dart';
 
@@ -98,9 +104,9 @@ class AppRouter {
                   path: '/movies',
                   builder: (context, state) => ChangeNotifierProvider(
                     create: (context) => MovieListViewModel(
-                      context.read(),
+                      tmdbApi: context.read(),
                       genrePreference: context.read(),
-                    )..loadInitial(),
+                    )..start(),
                     child: const MovieListScreen(),
                   ),
                 ),
@@ -130,6 +136,24 @@ class AppRouter {
                           child: const MyRatingsScreen(),
                         );
                       },
+                    ),
+                    GoRoute(
+                      path: 'favorites',
+                      parentNavigatorKey: rootNavigatorKey,
+                      builder: (context, state) => _MemberSessionGate(
+                        title: '내 즐겨찾기',
+                        builder: (context, email, guard, onExpired) =>
+                            ChangeNotifierProvider(
+                              create: (_) => FavoritesViewModel(
+                                favoriteApi: context.read(),
+                                tmdbApi: context.read(),
+                                sessionGuard: guard,
+                                accountId: email,
+                                onSessionExpired: onExpired,
+                              ),
+                              child: const FavoritesScreen(),
+                            ),
+                      ),
                     ),
                     GoRoute(
                       path: 'profile/edit',
@@ -166,21 +190,94 @@ class AppRouter {
             ),
           ],
         ),
+        // 검색은 :movieId보다 먼저 등록해야 'search'가 영화 ID로 해석되지 않습니다.
+        GoRoute(
+          path: '/movies/search',
+          builder: (context, state) => ChangeNotifierProvider(
+            create: (_) => PagedMoviesViewModel(tmdbApi: context.read()),
+            child: const MovieSearchScreen(),
+          ),
+        ),
         // 상세 화면은 NavigationBar 없이 전체 화면으로 쌓이고, 뒤로 가면 원래 탭으로 돌아갑니다.
         GoRoute(
           path: '/movies/:movieId',
-          builder: (context, state) => ChangeNotifierProvider(
-            create: (context) => MovieDetailViewModel(
-              context.read(),
-              context.read(),
-              context.read(),
-              context.read(),
-              movieId: int.tryParse(state.pathParameters['movieId']!),
-            )..load(),
-            child: const MovieDetailScreen(),
-          ),
+          builder: (context, state) {
+            final movieId = int.tryParse(state.pathParameters['movieId']!);
+            return _MemberSessionGate(
+              title: '',
+              builder: (context, email, guard, onExpired) => MultiProvider(
+                providers: [
+                  ChangeNotifierProvider(
+                    create: (context) => MovieDetailViewModel(
+                      context.read(),
+                      context.read(),
+                      context.read(),
+                      context.read(),
+                      movieId: movieId,
+                    )..load(),
+                  ),
+                  ChangeNotifierProvider(
+                    create: (_) => FavoriteDetailViewModel(
+                      movieId: movieId ?? 0,
+                      favoriteApi: context.read(),
+                      sessionGuard: guard,
+                      accountId: email,
+                      onSessionExpired: onExpired,
+                    ),
+                  ),
+                ],
+                child: const MovieDetailScreen(),
+              ),
+            );
+          },
         ),
       ],
+    );
+  }
+}
+
+typedef MemberSessionBuilder = Widget Function(
+  BuildContext context,
+  String email,
+  SessionGuard guard,
+  Future<void> Function() onSessionExpired,
+);
+
+/// 내 정보(email)가 준비되고 SessionGuard가 같은 계정을 가리킬 때만 사용자별 화면을 만듭니다.
+/// 계정이나 세션이 바뀌면 key가 달라져 ViewModel을 새로 만들고, 이전 계정의 데이터가 남지 않습니다.
+class _MemberSessionGate extends StatelessWidget {
+  const _MemberSessionGate({required this.title, required this.builder});
+
+  final String title;
+  final MemberSessionBuilder builder;
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = context.watch<AuthViewModel>();
+    final guard = context.read<SessionGuard>();
+    final member = auth.member;
+    if (member == null || guard.accountId != member.email) {
+      return Scaffold(
+        appBar: AppBar(centerTitle: true, title: Text(title)),
+        body: Center(
+          child: auth.memberStatus == MemberLoadStatus.error
+              ? MovieLogButton(
+                  label: '내 정보 다시 조회',
+                  onPressed: () => auth.loadMember(force: true),
+                )
+              : const CircularProgressIndicator(),
+        ),
+      );
+    }
+    final version = auth.sessionVersion;
+    return KeyedSubtree(
+      key: ValueKey('${member.email}:${guard.generation}'),
+      child: builder(
+        context,
+        member.email,
+        guard,
+        () => auth.expireSession(version: version),
+      ),
     );
   }
 }
