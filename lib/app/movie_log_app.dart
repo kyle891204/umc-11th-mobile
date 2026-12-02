@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/network/movie_log_client.dart';
 import '../core/network/tmdb_client.dart';
+import '../data/services/member_check_service.dart';
+import '../data/services/rating_api_service.dart';
 import '../data/services/tmdb_movie_service.dart';
 import '../preferences/genre_preference.dart';
 import '../router/app_router.dart';
@@ -13,10 +16,18 @@ class MovieLogApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // 여러 Route가 공통으로 쓰는 객체는 MaterialApp.router 위에 등록합니다.
+    // 두 Service는 같은 백엔드를 호출하므로 Dio 하나를 공유합니다. TMDB Client와는 합치지 않습니다.
+    final movieLogClient = createMovieLogClient();
     return MultiProvider(
       providers: [
         Provider<TmdbMovieService>(
           create: (_) => TmdbMovieService(createTmdbClient()),
+        ),
+        Provider<MemberCheckService>(
+          create: (_) => MemberCheckService(movieLogClient),
+        ),
+        Provider<RatingApiService>(
+          create: (_) => RatingApiService(movieLogClient),
         ),
         Provider<GenrePreference>(create: (_) => GenrePreference()),
       ],
