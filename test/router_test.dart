@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 import 'package:movielog/screens/login/login_screen.dart';
+import 'package:movielog/screens/about/about_screen.dart';
 import 'package:movielog/screens/favorites/favorites_screen.dart';
 import 'package:movielog/screens/movie_detail/movie_detail_screen.dart';
 import 'package:movielog/screens/movie_search/movie_search_screen.dart';
@@ -138,6 +140,31 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('아직 즐겨찾기한 영화가 없습니다.'), findsOneWidget);
+  });
+
+  testWidgets('마이페이지 ⓘ로 앱 정보를 열면 버전과 TMDB 출처가 보인다', (tester) async {
+    PackageInfo.setMockInitialValues(
+      appName: 'MovieLog',
+      packageName: 'com.makeus.movielog.app',
+      version: '1.0.0',
+      buildNumber: '1',
+      buildSignature: '',
+    );
+    await tester.pumpWidget(TestApp(storage: MemoryTokenStorage('saved')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('마이'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('앱 정보'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AboutScreen), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.text('버전 1.0.0 (1)'), findsOneWidget);
+    expect(find.text(AboutScreen.tmdbNotice), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(MyPageScreen), findsOneWidget);
   });
 }
 
