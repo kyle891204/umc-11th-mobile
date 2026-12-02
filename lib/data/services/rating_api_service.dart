@@ -1,58 +1,66 @@
 import 'package:dio/dio.dart';
 
+import '../../core/network/api_error.dart';
 import '../models/common_response.dart';
 import '../models/rating_dto.dart';
 import '../models/rating_request.dart';
 
+RatingDto parseRatingResult(Object? data) {
+  if (data is! Map<String, dynamic>) throw StateError('평점 응답 형식이 올바르지 않습니다.');
+  final rating = CommonResponse.fromJson(
+    data,
+    (value) => RatingDto.fromJson(value! as Map<String, dynamic>),
+  ).result;
+  if (rating == null) throw StateError('평점 result가 없습니다.');
+  return rating;
+}
+
+List<RatingDto> parseRatingList(Object? data) {
+  if (data is! List) throw StateError('평점 목록 응답은 배열이어야 합니다.');
+  return data
+      .map((value) => RatingDto.fromJson(value as Map<String, dynamic>))
+      .toList();
+}
+
+/// 조회는 공개 Client, 등록·수정·삭제는 보호 Client로 보냅니다. (v7)
 class RatingApiService {
-  RatingApiService(this._dio);
+  RatingApiService(this._publicDio, this._authDio);
 
-  final Dio _dio;
+  final Dio _publicDio;
+  final Dio _authDio;
 
-  /// 성공은 직접 배열. 없는 회원은 404입니다.
-  Future<List<RatingDto>> fetchMyRatings(int memberId) async {
-    final response = await _dio.get<List<dynamic>>(
-      '/v6/members/$memberId/ratings',
+  Future<List<RatingDto>> fetchMemberRatings(int memberId) async {
+    final response = await _publicDio.get<Object?>(
+      '/v7/members/$memberId/ratings',
     );
-    return (response.data ?? const [])
-        .map((item) => RatingDto.fromJson(item as Map<String, dynamic>))
-        .toList();
+    return parseRatingList(response.data);
   }
 
-  /// 201이면 성공입니다. result 계약(ratingId 숫자/null)이 확정되지 않아 파싱하지 않고 등록 후 목록을 다시 조회합니다.
-  Future<void> createRating({
-    required int memberId,
-    required CreateRatingRequest request,
-  }) async {
-    final response = await _dio.post<Object?>(
-      '/v6/members/$memberId/ratings',
+  /// body에 memberId를 넣지 않습니다. 사용자는 Authorization 헤더로 식별됩니다.
+  Future<RatingDto> createRating(CreateRatingRequest request) async {
+    final response = await _authDio.post<Object?>(
+      '/v7/ratings',
       data: request.toJson(),
     );
-    if (response.statusCode != 201) {
-      throw StateError('예상하지 못한 등록 응답: ${response.statusCode}');
-    }
+    return parseRatingResult(response.data);
   }
 
-  Future<void> updateRating({
-    required int memberId,
+  /// PATCH지만 전체 교체입니다. comment를 생략하면 기존 후기가 null로 덮입니다.
+  Future<RatingDto> updateRating({
     required int ratingId,
     required UpdateRatingRequest request,
   }) async {
-    await _dio.patch<Object?>(
-      '/v6/members/$memberId/ratings/$ratingId',
+    final response = await _authDio.patch<Object?>(
+      '/v7/ratings/$ratingId',
       data: request.toJson(),
     );
+    return parseRatingResult(response.data);
   }
 
-  /// 204는 본문이 없으므로 JSON으로 파싱하지 않습니다.
-  Future<void> deleteRating({
-    required int memberId,
-    required int ratingId,
-  }) async {
-    final response = await _dio.delete<Object?>(
-      '/v6/members/$memberId/ratings/$ratingId',
-    );
-    if (response.statusCode != 204) {
+  /// v7 삭제 성공은 204가 아니라 result가 null인 200입니다.
+  Future<void> deleteRating(int ratingId) async {
+    final response = await _authDio.delete<Object?>('/v7/ratings/$ratingId');
+    if (response.statusCode != 200) {
       throw StateError('예상하지 못한 삭제 응답: ${response.statusCode}');
     }
   }
@@ -65,15 +73,13 @@ String writeMyRatingsErrorMessage(DioException error) {
   return '평점을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.';
 }
 
-/// 같은 COMMON404라도 등록은 "유저", 수정·삭제는 "평점"을 가리키므로 서버 message를 그대로 씁니다.
+/// 서버 message가 사용자용 문장이므로 그대로 보여줍니다.
 String writeErrorMessage(DioException error) {
-  return CommonResponse.tryParseError(error.response?.data)?.message ??
-      '요청에 실패했습니다. 잠시 후 다시 시도해 주세요.';
+  return apiErrorMessage(error) ?? '요청에 실패했습니다. 잠시 후 다시 시도해 주세요.';
 }
 
-/// 403·404는 화면의 목록이 서버 상태와 어긋났다는 뜻이므로 다시 조회합니다.
-/// 400(별점 범위)·409(중복 등록)는 값만 고쳐 다시 시도하면 되므로 재조회하지 않습니다.
+/// 403·404는 화면 목록이 서버 상태와 어긋났다는 뜻이므로 다시 조회합니다.
 bool shouldRefreshAfterRatingError(DioException error) {
-  final code = CommonResponse.tryParseError(error.response?.data)?.code;
-  return code == 'COMMON403' || code == 'COMMON404';
+  final code = apiErrorCode(error);
+  return code == 'RATING403_1' || code == 'RATING404_1';
 }
