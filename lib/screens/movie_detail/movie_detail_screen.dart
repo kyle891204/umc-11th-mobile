@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../theme/app_text_styles.dart';
@@ -104,15 +103,6 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                 label: const Text('평점 남기기'),
               ),
             ),
-            if (!viewModel.canRate) ...[
-              const SizedBox(height: 8),
-              Center(
-                child: TextButton(
-                  onPressed: () => context.go('/register'),
-                  child: const Text('평점을 남기려면 학습용 회원가입이 필요해요'),
-                ),
-              ),
-            ],
           ],
         ),
       },

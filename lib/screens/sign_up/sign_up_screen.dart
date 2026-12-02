@@ -67,15 +67,19 @@ class _SignUpScreenState extends State<SignUpScreen> {
     if (!mounted) return;
     final memberId = viewModel.createdMemberId;
     if (viewModel.submitStatus == SubmitStatus.success && memberId != null) {
+      // v7 로그인 응답에는 memberId가 없으므로 가입 결과의 memberId를 공개 평점 조회용으로 보관합니다.
       context.read<LearningMemberSession>().setMember(
         id: memberId,
+        email: _emailController.text.trim(),
         nickname: viewModel.createdNickname,
       );
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${viewModel.createdNickname}님, 환영해요!')),
+        SnackBar(
+          content: Text('${viewModel.createdNickname}님, 가입을 완료했어요. 로그인해 주세요.'),
+        ),
       );
       // 가입 후 뒤로 가기로 회원가입 화면에 돌아오지 않도록 go로 이동합니다.
-      context.go('/movies');
+      context.go('/login');
       return;
     }
     final message = viewModel.snackbarMessage;

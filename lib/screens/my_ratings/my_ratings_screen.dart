@@ -134,7 +134,11 @@ class MyRatingsScreen extends StatelessWidget {
             ),
             LoadStatus.empty => RefreshIndicator(
               onRefresh: viewModel.load,
-              child: const MovieListEmpty(message: '아직 등록한 평점이 없어요.'),
+              child: MovieListEmpty(
+                message: viewModel.isSessionOnly
+                    ? '이번 로그인에서 등록한 평점이 없어요.\n영화 상세에서 평점을 남기면 여기서 수정·삭제할 수 있어요.'
+                    : '아직 등록한 평점이 없어요.',
+              ),
             ),
             LoadStatus.success => RefreshIndicator(
               onRefresh: viewModel.load,
