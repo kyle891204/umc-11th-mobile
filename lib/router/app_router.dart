@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../core/session/session_guard.dart';
+import '../data/services/app_info_service.dart';
+import '../screens/about/about_screen.dart';
 import '../screens/edit_profile/edit_profile_screen.dart';
 import '../screens/favorites/favorites_screen.dart';
 import '../screens/home/home_screen.dart';
@@ -15,6 +17,7 @@ import '../screens/my_page/my_page_screen.dart';
 import '../screens/my_ratings/my_ratings_screen.dart';
 import '../screens/sign_up/sign_up_screen.dart';
 import '../screens/splash/splash_screen.dart';
+import '../view_models/about_view_model.dart';
 import '../view_models/auth_view_model.dart';
 import '../view_models/edit_profile_view_model.dart';
 import '../view_models/favorite_detail_view_model.dart';
@@ -136,6 +139,14 @@ class AppRouter {
                           child: const MyRatingsScreen(),
                         );
                       },
+                    ),
+                    GoRoute(
+                      path: 'about',
+                      parentNavigatorKey: rootNavigatorKey,
+                      builder: (context, state) => ChangeNotifierProvider(
+                        create: (_) => AboutViewModel(AppInfoService())..load(),
+                        child: const AboutScreen(),
+                      ),
                     ),
                     GoRoute(
                       path: 'favorites',
