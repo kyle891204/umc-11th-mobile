@@ -1,0 +1,28 @@
+import 'package:dio/dio.dart';
+
+import '../models/common_response.dart';
+import '../models/login_models.dart';
+
+/// 공개 Client로 로그인합니다.
+class AuthApiService {
+  AuthApiService(this._dio);
+
+  final Dio _dio;
+
+  Future<LoginResult> login(LoginRequest request) async {
+    final response = await _dio.post<Object?>(
+      '/v7/auth/login',
+      data: request.toJson(),
+    );
+    final data = response.data;
+    if (data is! Map<String, dynamic>) {
+      throw StateError('로그인 응답 형식이 올바르지 않습니다.');
+    }
+    final result = CommonResponse.fromJson(
+      data,
+      (value) => LoginResult.fromJson(value! as Map<String, dynamic>),
+    ).result;
+    if (result == null) throw StateError('로그인 result가 없습니다.');
+    return result;
+  }
+}
