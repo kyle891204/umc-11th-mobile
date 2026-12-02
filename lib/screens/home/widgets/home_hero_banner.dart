@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
 
-import '../../../models/movie.dart';
+import '../../../data/models/tmdb_movie_dto.dart';
 import '../../../theme/app_colors.dart';
+import '../../../widgets/tmdb_poster_image.dart';
 
 class HomeHeroBanner extends StatelessWidget {
   const HomeHeroBanner({super.key, required this.movie, required this.onTap});
 
-  final Movie movie;
+  final TmdbMovieDto movie;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final year = movie.releaseYear;
     return GestureDetector(
       onTap: onTap,
       child: AspectRatio(
@@ -20,7 +22,10 @@ class HomeHeroBanner extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              Image.asset(movie.posterAsset, fit: BoxFit.cover),
+              TmdbPosterImage(
+                posterPath: movie.backdropPath ?? movie.posterPath,
+                size: 'w780',
+              ),
               const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
@@ -38,22 +43,22 @@ class HomeHeroBanner extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      '오늘의 추천',
+                      '지금 가장 인기 있는 영화',
                       style: TextStyle(color: AppColors.white, fontSize: 13),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       movie.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: AppColors.white,
                         fontSize: 24,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    Text(
-                      '${movie.genre} · ${movie.year}',
-                      style: const TextStyle(color: Colors.white70),
-                    ),
+                    if (year != null)
+                      Text(year, style: const TextStyle(color: Colors.white70)),
                   ],
                 ),
               ),

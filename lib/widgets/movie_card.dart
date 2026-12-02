@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../models/movie.dart';
+import '../data/models/tmdb_movie_dto.dart';
 import '../theme/app_text_styles.dart';
+import 'tmdb_poster_image.dart';
 
 /// 홈·목록에서 공통으로 쓰는 포스터 카드. 탭 동작은 GestureDetector로 처리합니다.
 class MovieCard extends StatelessWidget {
@@ -12,12 +13,13 @@ class MovieCard extends StatelessWidget {
     this.width,
   });
 
-  final Movie movie;
+  final TmdbMovieDto movie;
   final VoidCallback onTap;
   final double? width;
 
   @override
   Widget build(BuildContext context) {
+    final year = movie.releaseYear;
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
@@ -29,9 +31,8 @@ class MovieCard extends StatelessWidget {
             Expanded(
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(12),
-                child: Image.asset(
-                  movie.posterAsset,
-                  fit: BoxFit.cover,
+                child: TmdbPosterImage(
+                  posterPath: movie.posterPath,
                   width: double.infinity,
                 ),
               ),
@@ -43,9 +44,17 @@ class MovieCard extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: AppTextStyles.titleSmall,
             ),
-            Text(
-              '${movie.genre} · ${movie.year}',
-              style: AppTextStyles.bodySmall,
+            Row(
+              children: [
+                const Icon(Icons.star_rounded, size: 14, color: Colors.amber),
+                const SizedBox(width: 2),
+                Text(
+                  movie.starRating.toStringAsFixed(1),
+                  style: AppTextStyles.bodySmall,
+                ),
+                if (year != null)
+                  Text(' · $year', style: AppTextStyles.bodySmall),
+              ],
             ),
           ],
         ),
