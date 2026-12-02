@@ -3,11 +3,12 @@ import 'package:provider/provider.dart';
 
 import '../core/network/movie_log_client.dart';
 import '../core/network/tmdb_client.dart';
-import '../data/services/member_check_service.dart';
+import '../data/services/sign_up_service.dart';
 import '../data/services/rating_api_service.dart';
 import '../data/services/tmdb_movie_service.dart';
 import '../preferences/genre_preference.dart';
 import '../router/app_router.dart';
+import '../view_models/learning_member_session.dart';
 import '../theme/app_theme.dart';
 
 class MovieLogApp extends StatelessWidget {
@@ -23,8 +24,9 @@ class MovieLogApp extends StatelessWidget {
         Provider<TmdbMovieService>(
           create: (_) => TmdbMovieService(createTmdbClient()),
         ),
-        Provider<MemberCheckService>(
-          create: (_) => MemberCheckService(movieLogClient),
+        Provider<SignUpService>(create: (_) => SignUpService(movieLogClient)),
+        ChangeNotifierProvider<LearningMemberSession>(
+          create: (_) => LearningMemberSession(),
         ),
         Provider<RatingApiService>(
           create: (_) => RatingApiService(movieLogClient),
