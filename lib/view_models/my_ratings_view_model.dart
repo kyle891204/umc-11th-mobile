@@ -13,7 +13,7 @@ import 'load_status.dart';
 import 'session_ratings_store.dart';
 
 /// 내가 등록한 평점.
-/// - 이번 실행에서 가입해 memberId를 아는 계정: 공개 GET /v7/members/{memberId}/ratings로 전체 목록
+/// - 이번 실행에서 가입해 memberId를 아는 계정: 공개 GET /v8/members/{memberId}/ratings로 전체 목록
 /// - 그 외: 이번 세션에서 등록한 평점(POST result)만 표시
 /// 수정·삭제는 모두 토큰 기반 v7 API를 사용합니다.
 class MyRatingsViewModel extends ChangeNotifier {

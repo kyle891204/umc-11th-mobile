@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
-import '../../view_models/load_status.dart';
+import '../../view_models/load_phase.dart';
 import '../../view_models/movie_list_view_model.dart';
+import '../../widgets/movie_card.dart';
+import '../../widgets/movie_page_footer.dart';
 import 'widgets/genre_chip_bar.dart';
-import 'widgets/movie_grid.dart';
 import 'widgets/movie_list_states.dart';
 
+/// 첫 page만 불러오고, 끝에 가까워지면 다음 page를 이어 붙입니다. (무한 스크롤 + 더 보기 버튼)
 class MovieListScreen extends StatefulWidget {
   const MovieListScreen({super.key});
 
@@ -16,92 +18,99 @@ class MovieListScreen extends StatefulWidget {
 }
 
 class _MovieListScreenState extends State<MovieListScreen> {
-  late final MovieListViewModel _viewModel = context.read<MovieListViewModel>();
-  bool _isDialogOpen = false;
+  static const _loadMoreThreshold = 400.0;
+  final _scrollController = ScrollController();
 
   @override
   void initState() {
     super.initState();
-    _viewModel.addListener(_showRetryDialogIfNeeded);
+    _scrollController.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    if (_scrollController.position.extentAfter < _loadMoreThreshold) {
+      final viewModel = context.read<MovieListViewModel>();
+      // 실패 후에는 자동으로 반복 요청하지 않고 재시도 버튼을 누르게 합니다.
+      if (viewModel.loadMoreError == null) viewModel.loadNextPage();
+    }
   }
 
   @override
   void dispose() {
-    _viewModel.removeListener(_showRetryDialogIfNeeded);
+    _scrollController
+      ..removeListener(_onScroll)
+      ..dispose();
     super.dispose();
-  }
-
-  /// 새로고침이 실패해도 기존 목록은 유지하고 재시도 Dialog만 띄웁니다.
-  Future<void> _showRetryDialogIfNeeded() async {
-    final error = _viewModel.refreshError;
-    if (error == null || _isDialogOpen || !mounted) return;
-    _viewModel.clearRefreshError();
-    _isDialogOpen = true;
-    final retry = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        icon: const Icon(Icons.wifi_off_rounded),
-        title: const Text('요청에 실패했어요'),
-        content: Text('$error\n네트워크 상태를 확인한 뒤 다시 시도해주세요.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('취소'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('재시도'),
-          ),
-        ],
-      ),
-    );
-    _isDialogOpen = false;
-    if (retry == true) await _viewModel.retry();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('영화')),
-      body: Consumer<MovieListViewModel>(
-        builder: (context, viewModel, child) {
-          final content = switch (viewModel.status) {
-            LoadStatus.idle || LoadStatus.loading => const MovieListLoading(),
-            LoadStatus.error => MovieListError(
-              message: viewModel.message,
-              onRetry: viewModel.loadInitial,
-            ),
-            LoadStatus.empty => const MovieListEmpty(
-              message: '해당 장르의 영화가 없어요.',
-            ),
-            LoadStatus.success => MovieGrid(
-              movies: viewModel.movies,
-              // 배열 index가 아니라 TMDB id를 Path Parameter로 전달합니다.
-              onTap: (movie) => context.push('/movies/${movie.id}'),
-            ),
-          };
+    final viewModel = context.watch<MovieListViewModel>();
 
-          return Column(
-            children: [
-              if (viewModel.genres.isNotEmpty)
-                GenreChipBar(
-                  genres: viewModel.genres,
-                  selectedGenreId: viewModel.selectedGenreId,
-                  enabled: !viewModel.isLoading,
-                  onSelected: viewModel.selectGenre,
-                ),
-              Expanded(
-                // Loading 중에는 Pull to Refresh가 동작하지 않도록 RefreshIndicator를 붙이지 않습니다.
-                child: viewModel.isLoading
-                    ? content
-                    : RefreshIndicator(
-                        onRefresh: viewModel.refresh,
-                        child: content,
-                      ),
+    final content = switch (viewModel.phase) {
+      LoadPhase.idle || LoadPhase.loading => const MovieListLoading(),
+      LoadPhase.error => MovieListError(
+        message: viewModel.errorMessage,
+        onRetry: viewModel.refresh,
+      ),
+      LoadPhase.empty => const MovieListEmpty(message: '해당 장르의 영화가 없어요.'),
+      LoadPhase.ready => CustomScrollView(
+        controller: _scrollController,
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            sliver: SliverGrid.builder(
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisSpacing: 16,
+                crossAxisSpacing: 12,
+                childAspectRatio: 0.55,
               ),
-            ],
-          );
-        },
+              itemCount: viewModel.movies.length,
+              itemBuilder: (context, index) {
+                final movie = viewModel.movies[index];
+                return MovieCard(
+                  movie: movie,
+                  onTap: () => context.push('/movies/${movie.id}'),
+                );
+              },
+            ),
+          ),
+          SliverToBoxAdapter(child: MoviePageFooter(vm: viewModel)),
+        ],
+      ),
+    };
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('영화'),
+        actions: [
+          IconButton(
+            tooltip: '영화 검색',
+            icon: const Icon(Icons.search),
+            onPressed: () => context.push('/movies/search'),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          if (viewModel.genres.isNotEmpty)
+            GenreChipBar(
+              genres: viewModel.genres,
+              selectedGenreId: viewModel.selectedGenreId,
+              onSelected: viewModel.selectGenre,
+            ),
+          Expanded(
+            child: viewModel.phase == LoadPhase.loading
+                ? content
+                : RefreshIndicator(
+                    onRefresh: viewModel.refresh,
+                    child: content,
+                  ),
+          ),
+        ],
       ),
     );
   }
