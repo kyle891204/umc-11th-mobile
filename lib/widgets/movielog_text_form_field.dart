@@ -19,6 +19,8 @@ class MovieLogTextFormField extends StatefulWidget {
     this.onFieldSubmitted,
     this.suffix,
     this.enabled = true,
+    this.errorText,
+    this.isVerified = false,
   });
 
   final TextEditingController controller;
@@ -34,6 +36,12 @@ class MovieLogTextFormField extends StatefulWidget {
   final ValueChanged<String>? onFieldSubmitted;
   final Widget? suffix;
   final bool enabled;
+
+  /// 서버 검증 결과처럼 validator 밖에서 정해지는 오류 문구
+  final String? errorText;
+
+  /// 서버 확인을 통과하면 입력창 안쪽에 체크 아이콘을 표시합니다.
+  final bool isVerified;
 
   @override
   State<MovieLogTextFormField> createState() => _MovieLogTextFormFieldState();
@@ -78,7 +86,10 @@ class _MovieLogTextFormFieldState extends State<MovieLogTextFormField> {
                 ),
                 onPressed: () => setState(() => _obscure = !_obscure),
               )
+            : widget.isVerified
+            ? const Icon(Icons.check_circle, color: Colors.green)
             : widget.suffix,
+        errorText: widget.errorText,
         filled: true,
         fillColor: AppColors.white,
         enabledBorder: _border(AppColors.gray.withValues(alpha: 0.4)),
