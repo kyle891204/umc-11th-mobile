@@ -1,17 +1,32 @@
-# movielog
+# MovieLog
 
-A new Flutter project.
+UMC 11th Flutter 워크북 실습 프로젝트입니다. 영화 정보를 탐색하고 평점과 즐겨찾기를 기록합니다.
 
-## Getting Started
+## 실행 준비
 
-This project is a starting point for a Flutter application.
+1. 프로젝트 루트에 `.env` 파일을 만들고 TMDB API Read Access Token을 넣습니다. (`.env.example` 참고, `.env`는 Git에 올라가지 않습니다.)
 
-A few resources to get you started if this is your first Flutter project:
+   ```
+   TMDB_ACCESS_TOKEN=발급받은_READ_ACCESS_TOKEN
+   ```
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+2. 패키지를 설치하고 실행합니다.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+   ```bash
+   flutter pub get
+   flutter run
+   ```
+
+## 구조
+
+```
+lib/
+├─ app/          MultiProvider와 MaterialApp.router
+├─ core/         설정(.env)과 Dio Client
+├─ data/         DTO와 Service (HTTP 요청·응답 변환)
+├─ view_models/  화면별 ChangeNotifier
+├─ screens/      화면과 화면 전용 Widget
+├─ widgets/      공통 Widget
+├─ router/       GoRouter 설정
+└─ theme/        색상·글꼴·테마
+```
