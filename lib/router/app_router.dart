@@ -35,11 +35,7 @@ class AppRouter {
             routes: [
               GoRoute(
                 path: '/movies',
-                builder: (context, state) => MovieListScreen(
-                  selectedGenres: MovieListScreen.parseGenres(
-                    state.uri.queryParameters['genre'],
-                  ),
-                ),
+                builder: (context, state) => const MovieListScreen(),
               ),
             ],
           ),
