@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../theme/app_colors.dart';
 
-class OnboardingScreen extends StatelessWidget {
-  const OnboardingScreen({super.key, this.onStart});
-
-  final VoidCallback? onStart;
+class StartScreen extends StatelessWidget {
+  const StartScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -58,7 +57,8 @@ class OnboardingScreen extends StatelessWidget {
                 width: double.infinity,
                 height: 56,
                 child: FilledButton(
-                  onPressed: onStart,
+                  // 시작 화면으로 돌아올 필요가 없으므로 go로 이동합니다.
+                  onPressed: () => context.go('/register'),
                   child: const Text('시작하기'),
                 ),
               ),
