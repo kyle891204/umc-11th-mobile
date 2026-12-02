@@ -1,6 +1,6 @@
 import 'common_response.dart';
 
-/// GET /v7/members/me 결과. memberId와 password는 담기지 않습니다.
+/// GET /v8/members/me 결과. memberId와 password는 담기지 않습니다.
 class MemberInfo {
   const MemberInfo({
     required this.email,
